@@ -558,6 +558,7 @@ class CustomCharacterRemover:
         self.lang        = "en"
         self.files       = []
         self.base_folder = None
+        self.base_file   = None
         self.dark_mode   = False
         self.last_folder = ""
         self.recent_paths = []   # list of (kind, path); kind is "d" (folder) or "f" (file)
@@ -697,31 +698,38 @@ class CustomCharacterRemover:
         self.warning_frame = tk.Frame(root, bg="#E0E0E0", pady=10)
         self.warning_frame.pack(fill=tk.X)
 
-        # Warning labels packed FIRST so they occupy space before the
-        # corner buttons are placed on top.  wraplength for the top (red)
-        # line is wide enough to keep the PT-BR text on a single line,
-        # while staying narrow enough to never flow under the buttons.
+        # Banner layout uses grid (NOT place) so the theme/lang buttons are
+        # real, always-mapped children of the banner.  Previously they were
+        # floated over the banner with .place(), which on some Linux
+        # setups (KDE/XWayland) left them unpainted until the mouse hovered
+        # over them.  Columns 0 and 2 share a uniform group so the warning
+        # text in column 1 stays visually centred.
+        self.warning_frame.grid_columnconfigure(0, weight=1, uniform="side")
+        self.warning_frame.grid_columnconfigure(1, weight=0)
+        self.warning_frame.grid_columnconfigure(2, weight=1, uniform="side")
+
         self.lbl_warn1 = tk.Label(self.warning_frame, text="",
                  font=("Arial", 16, "bold"), bg="#E0E0E0", fg="red",
                  wraplength=820)
-        self.lbl_warn1.pack()
+        self.lbl_warn1.grid(row=0, column=1)
         self.lbl_warn2 = tk.Label(self.warning_frame, text="",
                  font=("Arial", 11), bg="#E0E0E0", fg="black",
                  wraplength=700)
-        self.lbl_warn2.pack()
+        self.lbl_warn2.grid(row=1, column=1)
         self.lbl_warn3 = tk.Label(self.warning_frame, text="",
                  font=("Arial", 9), bg="#E0E0E0", fg="black",
                  wraplength=700)
-        self.lbl_warn3.pack()
+        self.lbl_warn3.grid(row=2, column=1)
 
-        # Corner buttons (theme + lang) — placed top-right AFTER the labels
-        # so the banner height is already known.  Both buttons share identical
-        # font/width/padding so they render the same size.
+        # Corner buttons (theme + lang) -- top-right cell of the banner.
+        # Both buttons share identical font/width/padding so they render
+        # the same size.
         self.corner_frame = tk.Frame(self.warning_frame, bg="#E0E0E0")
-        self.corner_frame.place(relx=1.0, rely=0.0, anchor="ne", x=-6, y=14)
+        self.corner_frame.grid(row=0, column=2, rowspan=3,
+                               sticky="ne", padx=6, pady=(4, 0))
 
         BTN_FONT  = ("Arial", 9, "bold")
-        BTN_W     = 5      # character-unit width — same for both
+        BTN_W     = 5      # character-unit width -- same for both
         BTN_IPADX = 4
         BTN_IPADY = 3
 
@@ -729,7 +737,8 @@ class CustomCharacterRemover:
             self.corner_frame, text="( )",
             font=BTN_FONT, width=BTN_W,
             bg="#444444", fg="white",
-            relief=tk.FLAT, cursor="hand2",
+            activebackground="#666666", activeforeground="white",
+            relief=tk.FLAT, cursor="hand2", highlightthickness=0,
             command=self._toggle_theme,
         )
         self.theme_btn.pack(side=tk.LEFT, padx=(0, 3),
@@ -739,7 +748,8 @@ class CustomCharacterRemover:
             self.corner_frame, text="", width=BTN_W,
             font=BTN_FONT,
             bg="#555555", fg="white",
-            relief=tk.FLAT, cursor="hand2",
+            activebackground="#777777", activeforeground="white",
+            relief=tk.FLAT, cursor="hand2", highlightthickness=0,
             command=self._toggle_lang,
         )
         self.lang_btn.pack(side=tk.LEFT, ipadx=BTN_IPADX, ipady=BTN_IPADY)
@@ -868,7 +878,7 @@ class CustomCharacterRemover:
                   font=("Arial", 10, "bold"))
         self.btn_file.pack(side=tk.LEFT, padx=5)
         self.btn_rescan = tk.Button(self.btn_frame, text="",
-                  command=self.scan_files,
+                  command=self.on_rescan_click,
                   bg="#E0A800", fg="white", padx=20, pady=8,
                   font=("Arial", 10, "bold"))
         self.btn_rescan.pack(side=tk.LEFT, padx=5)
@@ -971,7 +981,9 @@ class CustomCharacterRemover:
 
         # Theme toggle button icon
         self.theme_btn.config(text=p["theme_icon"],
-                              bg=p["theme_btn_bg"])
+                              bg=p["theme_btn_bg"], fg="white",
+                              activebackground=p["theme_btn_bg"],
+                              activeforeground="white")
 
         # Root
         self.root.config(bg=p["root_bg"])
@@ -982,7 +994,9 @@ class CustomCharacterRemover:
         self.lbl_warn1.config(bg=p["warn_bg"], fg=p["warn1_fg"])
         self.lbl_warn2.config(bg=p["warn_bg"], fg=p["warn2_fg"])
         self.lbl_warn3.config(bg=p["warn_bg"], fg=p["warn3_fg"])
-        self.lang_btn.config(bg=p["lang_btn_bg"])
+        self.lang_btn.config(bg=p["lang_btn_bg"], fg="white",
+                             activebackground=p["lang_btn_bg"],
+                             activeforeground="white")
 
         # App title
         self.lbl_title.config(bg=p["root_bg"], fg=p["title_fg"])
@@ -1146,8 +1160,54 @@ class CustomCharacterRemover:
         self._rescan()
 
     def _rescan(self):
+        """Silent refresh after an option changed (no popups)."""
         if self.base_folder:
             self.scan_files()
+        elif self.base_file and os.path.isfile(self.base_file):
+            self._show_file_entry(self.base_file)
+
+    @staticmethod
+    def _clean_typed_path(raw):
+        """Normalise a path typed/pasted into the address bar: trims
+        whitespace and surrounding quotes, expands ~ and $VARS, and
+        understands file:// URIs (e.g. dragged out of a file manager)."""
+        raw = (raw or "").strip()
+        if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "\"'":
+            raw = raw[1:-1].strip()
+        if raw.lower().startswith("file://"):
+            from urllib.parse import unquote, urlparse
+            raw = unquote(urlparse(raw).path)
+            if platform.system() == "Windows" and re.match(r"^/[A-Za-z]:", raw):
+                raw = raw[1:]
+        return os.path.expanduser(os.path.expandvars(raw))
+
+    def on_rescan_click(self):
+        """Rescan button: first pick up whatever is currently in the address
+        bar (typed or pasted), then scan it.  If the bar still points at the
+        already-loaded folder/file it is simply re-scanned."""
+        self._close_recent_menu()
+        raw = self.path_var.get().strip()
+        if raw:
+            path = self._clean_typed_path(raw)
+            if os.path.isdir(path):
+                if self.base_folder and os.path.normpath(path) == os.path.normpath(self.base_folder):
+                    self.scan_files()
+                else:
+                    self._load_folder(path)
+                return
+            if os.path.isfile(path):
+                self._load_file(path)
+                return
+            messagebox.showwarning(self._t("warn_bad_path"),
+                                   self._t("warn_bad_path_msg"))
+            return
+        if self.base_folder:
+            self.scan_files()
+        elif self.base_file and os.path.isfile(self.base_file):
+            self._show_file_entry(self.base_file)
+        else:
+            messagebox.showwarning(self._t("warn_no_folder"),
+                                   self._t("warn_no_folder_msg"))
 
     # -----------------------------------------------------------------------
     # Folder picker (Linux: try kdialog for native KDE tree view)
@@ -1268,6 +1328,7 @@ class CustomCharacterRemover:
         """Common path for loading a folder, whether chosen via the picker
         dialog or typed/pasted directly into the address bar."""
         self.base_folder  = folder
+        self.base_file    = None
         self.last_folder  = folder
         self.path_var.set(folder)
         self._add_recent("d", folder)
@@ -1287,6 +1348,11 @@ class CustomCharacterRemover:
         self._save_config()
 
         self.base_folder = None
+        self.base_file   = file_path
+        self._show_file_entry(file_path)
+
+    def _show_file_entry(self, file_path):
+        """(Re)build the list for single-file mode from the current options."""
         self.files = []
         self.file_listbox.delete(0, tk.END)
 
@@ -1504,7 +1570,7 @@ class CustomCharacterRemover:
         raw = self.path_var.get().strip()
         if not raw:
             return
-        path = os.path.expanduser(os.path.expandvars(raw))
+        path = self._clean_typed_path(raw)
         if os.path.isdir(path):
             self._load_folder(path)
         elif os.path.isfile(path):

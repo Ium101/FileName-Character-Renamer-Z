@@ -564,6 +564,8 @@ class CustomCharacterRemover:
         self.recent_paths = []   # list of (kind, path); kind is "d" (folder) or "f" (file)
         self._recent_menu = None # currently posted dropdown menu, if any
         self._recent_closed_at = 0.0  # time.monotonic() of the last popup close
+        self._save_after_id = None    # pending debounced INI save (after() id)
+        self._refresh_after_id = None # pending debounced corner-button repaint
 
         # Defaults always set here so they exist even when INI is absent (first run)
         self._cfg_fix_dolphin     = False
@@ -585,20 +587,31 @@ class CustomCharacterRemover:
         # Restore saved checkbox/entry states from INI
         self.fix_dolphin.set(self._cfg_fix_dolphin)
         self.add_ext_enabled.set(self._cfg_add_ext_enabled)
-        self.add_ext_entry.delete(0, tk.END)
-        self.add_ext_entry.insert(0, self._cfg_add_ext_value)
+        self._set_entry_text(self.add_ext_entry, self._cfg_add_ext_value)
         self.case_sensitive.set(self._cfg_case_sensitive)
-        self.char_entry.delete(0, tk.END)
-        self.char_entry.insert(0, self._cfg_char_value)
+        self._set_entry_text(self.char_entry, self._cfg_char_value)
         self.swap_mode.set(self._cfg_swap_mode)
-        self.swap_entry.delete(0, tk.END)
-        self.swap_entry.insert(0, self._cfg_swap_value)
+        self._set_entry_text(self.swap_entry, self._cfg_swap_value)
         if self.last_folder:
             self.path_var.set(self.last_folder)
         self._update_mode()
         self._apply_lang()
         self._apply_theme()
         root.after(0, self._lock_size)
+        # Make sure the last typed text is always saved when the window is
+        # closed, and create the INI right away on first run.
+        root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._save_config()
+        # Repaint the corner buttons after the window settles. On KDE /
+        # XWayland the theme button could stay blank until the mouse hovered
+        # over it: _lock_size() resizes the window right after it is mapped,
+        # lang_btn got repainted by the language re-apply but theme_btn did
+        # not, and the lost expose was never resent. Nudge them explicitly.
+        root.bind("<Configure>", self._on_root_configure, add="+")
+        self.theme_btn.bind("<Map>", lambda e: self._refresh_corner(), add="+")
+        self.lang_btn.bind("<Map>",  lambda e: self._refresh_corner(), add="+")
+        for ms in (150, 500, 1200):
+            root.after(ms, self._refresh_corner)
 
     # -----------------------------------------------------------------------
     # Config persistence  (INI file next to the exe/script)
@@ -647,6 +660,69 @@ class CustomCharacterRemover:
         except Exception:
             pass
 
+    def _refresh_corner(self):
+        """Force the theme / language buttons to redraw. A config() call
+        always queues a redisplay, even when the value is unchanged."""
+        try:
+            for b in (self.theme_btn, self.lang_btn):
+                b.config(text=b.cget("text"))
+            self.corner_frame.update_idletasks()
+        except tk.TclError:
+            pass
+
+    def _on_root_configure(self, event):
+        if event.widget is not self.root:
+            return
+        if self._refresh_after_id is not None:
+            try:
+                self.root.after_cancel(self._refresh_after_id)
+            except Exception:
+                pass
+        self._refresh_after_id = self.root.after(120, self._refresh_corner)
+
+    @staticmethod
+    def _set_entry_text(entry, text):
+        """Set an Entry's text even while it is DISABLED. Tk silently ignores
+        insert()/delete() on a disabled Entry, which is why the swap text and
+        the extension were never restored from the INI (those boxes start
+        disabled) and then got saved back as empty."""
+        prev = str(entry.cget("state"))
+        entry.config(state=tk.NORMAL)
+        entry.delete(0, tk.END)
+        entry.insert(0, text)
+        entry.config(state=prev)
+
+    def _schedule_save(self, _event=None):
+        """Debounced INI save, called while the user types in any text box.
+        FocusOut/Return alone is not enough: tk.Button does not take focus
+        when clicked, and closing the window sends no FocusOut, so text typed
+        in a box was lost unless the user pressed Enter first."""
+        if self._save_after_id is not None:
+            try:
+                self.root.after_cancel(self._save_after_id)
+            except Exception:
+                pass
+        self._save_after_id = self.root.after(400, self._flush_save)
+
+    def _flush_save(self):
+        self._save_after_id = None
+        self._save_config()
+
+    def _on_close(self):
+        if self._save_after_id is not None:
+            try:
+                self.root.after_cancel(self._save_after_id)
+            except Exception:
+                pass
+            self._save_after_id = None
+        self._save_config()
+        self.root.destroy()
+
+    def _bind_autosave(self, entry):
+        """Save the INI as the user types / pastes / cuts in a text box."""
+        for seq in ("<KeyRelease>", "<<Paste>>", "<<Cut>>", "<ButtonRelease-2>"):
+            entry.bind(seq, self._schedule_save, add="+")
+
     def _lock_size(self):
         """
         Compute the tallest/widest reqsize across all languages so the window
@@ -673,6 +749,8 @@ class CustomCharacterRemover:
 
         self.root.resizable(True, True)
         self.root.minsize(max_w, max_h)
+        self._apply_theme()        # re-apply colours/text after the lang flips
+        self._refresh_corner()
 
     # -----------------------------------------------------------------------
     # Theme helpers
@@ -789,9 +867,10 @@ class CustomCharacterRemover:
                                       width=10, state=tk.DISABLED,
                                       disabledbackground="#D8D8D8")
         self.add_ext_entry.pack(side=tk.LEFT, padx=(6, 2))
-        self.add_ext_entry.insert(0, ".png")
+        self._set_entry_text(self.add_ext_entry, ".png")
         self.add_ext_entry.bind("<FocusOut>", lambda e: (self._rescan(), self._save_config()))
         self.add_ext_entry.bind("<Return>",   lambda e: (self._rescan(), self._save_config()))
+        self._bind_autosave(self.add_ext_entry)
         self.lbl_addext_hint = tk.Label(self.addext_frame, text="",
                  font=("Arial", 9), fg="gray", bg="#F0FFF0")
         self.lbl_addext_hint.pack(side=tk.LEFT, padx=4)
@@ -808,6 +887,7 @@ class CustomCharacterRemover:
         self.char_entry.insert(0, "[]")
         self.char_entry.bind("<FocusOut>", lambda e: (self._rescan(), self._save_config()))
         self.char_entry.bind("<Return>",   lambda e: (self._rescan(), self._save_config()))
+        self._bind_autosave(self.char_entry)
         self.lbl_substr_hint = tk.Label(self.input_frame, text="",
                  font=("Arial", 9), fg="gray")
         self.lbl_substr_hint.pack(side=tk.LEFT, padx=5)
@@ -831,6 +911,7 @@ class CustomCharacterRemover:
         self.swap_entry.pack(side=tk.LEFT, padx=(6, 2))
         self.swap_entry.bind("<FocusOut>", lambda e: (self._rescan(), self._save_config()))
         self.swap_entry.bind("<Return>",   lambda e: (self._rescan(), self._save_config()))
+        self._bind_autosave(self.swap_entry)
         self.lbl_swap_hint = tk.Label(self.swap_frame, text="",
                  font=("Arial", 9), fg="gray", bg="#F5F0FF")
         self.lbl_swap_hint.pack(side=tk.LEFT, padx=4)
@@ -1619,6 +1700,7 @@ class CustomCharacterRemover:
                 fg=self._sc("info"))
 
     def rename_files(self):
+        self._save_config()
         self._close_recent_menu()
         if not self.files:
             messagebox.showwarning(self._t("warn_no_files"),

@@ -7,8 +7,9 @@
 ---
 
 <div align="center">
-<img width="1222" height="735" alt="screenshot_dark_ptbr" src="https://github.com/user-attachments/assets/a4898313-4ddc-496b-84b7-fa0333a2b2b8" />
-<img width="1222" height="735" alt="screenshot_light_en" src="https://github.com/user-attachments/assets/5ad492aa-47a4-4ad7-8f02-36a00dff050d" />
+<img width="1222" height="735" alt="screenshot_dark_ptbr" src="https://github.com/user-attachments/assets/d8590016-815a-4ddb-8cbd-59fa8bf9702b" />
+<img width="1222" height="735" alt="screenshot_light_en" src="https://github.com/user-attachments/assets/2640496c-53c6-47f8-b641-d46c0ebdb50d" />
+</div>
 
 ---
 
@@ -24,23 +25,29 @@
 
 ### What it does
 
-A simple GUI tool to clean up filenames in bulk — remove characters, fix Dolphin/KDE copy artefacts, or add missing extensions. It **only renames files**, never touches their contents.
+A simple GUI tool to clean up filenames in bulk: remove or swap characters, fix Dolphin/KDE copy artefacts, or add missing extensions. It **only renames files**, never touches their contents.
 
 ### Features
 
-- Remove any substring from filenames (letters, numbers, symbols, anything)
-- Fix Dolphin/KDE duplicate artefacts — `photo (1).png (1)` → `photo (1).png`
-- Add an extension to files that don't have one (example: add `.png` to all extensionless files)
+- Remove any text from filenames (letters, numbers, symbols, spaces)
+- Swap that text for something else (example: `_` → space)
+- Fix Dolphin/KDE duplicate artefacts: `photo (1).png (1)` → `photo (1).png`
+- Add an extension to files that don't have one
 - Case-sensitive or case-insensitive matching
+- History dropdowns (▼) for the characters, swap text and extension boxes
+- Recent folders/files dropdown on the path bar
+- Work on a whole folder or a single file, with a preview before renaming
 - Warns you before anything that would change an existing file extension
-- Never overwrites — if the target name already exists, it auto-increments: `file (2).png`, `file (3).png`, etc.
-- Bilingual UI — switch between English and Brazilian Portuguese with one click
-- Made by Ium101
+- Never overwrites: if the name already exists, it numbers it, such as `file (2).png`
+- Light and dark themes
+- English and Brazilian Portuguese interface
+- Remembers your settings between sessions
 
 ### Requirements
 
 - Python 3.6+
-- tkinter (bundled with Python on Windows; on Linux: `sudo apt-get install python3-tk`)
+- tkinter (bundled with Python on Windows; on Linux: `sudo apt-get install python3-tk` or `sudo pacman -S tk`)
+- Pillow (used for the icon; the build scripts try to install it)
 
 ### Running from source
 
@@ -54,65 +61,56 @@ python filename-character-renamer-z.py
 python3 filename-character-renamer-z.py
 ```
 
-### Building a standalone executable
+### Installing / building
 
 **Windows:**
 ```bash
 build.bat
 ```
+Builds `Filename_Character_Renamer_Z.exe` in the project folder and creates Desktop and Start Menu shortcuts.
 
-**Linux / macOS:**
+**Linux:**
 ```bash
 chmod +x build.sh
 ./build.sh
 ```
-
-Output:
-- Windows → `dist\Filename Character Renamer Z.exe`
-- Linux → `dist/Filename Character Renamer Z`
-- macOS → `dist/Filename Character Renamer Z.app`
+No executable is built. It installs the icon and creates menu and Desktop shortcuts that run the `.py` directly, so keep the folder where it is (or run `build.sh` again after moving it).
 
 ### How to use
 
-The three main modes are mutually exclusive — pick one at a time:
+1. Pick what to do:
+   - **Remove:** type the text in **Character(s) to remove/swap**
+   - **Swap:** also check **Swap instead of remove** and type the replacement
+   - **Fix Dolphin artefacts:** check **Fix Dolphin/KDE duplicate artefacts**
+   - **Add extension:** check **Add extension to files that have no extension** and type it
+2. Click **Select Folder** or **Select File**, or type a path and press Enter
+3. Review the preview list
+4. Click **RENAME FILES** and confirm
 
-**Mode 1 — Remove a substring**
-1. Leave both top checkboxes unchecked
-2. Type the substring to remove in the text field (example: `[]`)
-3. Select a folder or a single file
-4. Review the preview list, then hit **RENAME FILES**
+The text is matched as one piece: `[]` removes `[]` when the two characters are together, not every `[` and `]`.
 
-**Mode 2 — Fix Dolphin artefacts**
-1. Check **"Fix Dolphin/KDE duplicate artefacts"**
-2. Select a folder — it will find all files with trailing ` (N)` after their extension
-3. Review and rename
-
-**Mode 3 — Add extension to extensionless files**
-1. Check **"Add extension to files that have no extension"**
-2. Type the extension (example: `.png`)
-3. Select a folder — only files with no extension will be listed
-4. Review and rename
+> **Note:** with the Dolphin or extension option checked, the characters box is greyed out, but its text **is still applied**. Empty the box before checking either option if you don't want that.
 
 ### Safety
 
-- The tool only uses `os.rename()` — file contents are never read or modified
-- If a rename would result in a duplicate, it adds `(2)`, `(3)`, etc. instead of overwriting
-- If removing a substring would change an existing extension, you get a warning before anything happens
-- You always get a final confirmation dialog before any renames run
+- The tool only uses `os.rename()`; file contents are never read or modified
+- Duplicate names get `(2)`, `(3)`, etc. instead of overwriting
+- You get a warning before an existing extension is changed
+- The preview is refreshed and a final confirmation is shown before any rename
 
 ### FAQ
 
 **Can I undo?**
-No automatic undo. Make a backup first, or keep copies somewhere.
+No automatic undo. Make a backup first.
 
 **Does it scan subfolders?**
-No, it only processes files directly inside the selected folder.
+No, only files directly inside the selected folder.
 
-**What if two files would get the same name?**
-It automatically picks the next available name — `file (2).png`, `file (3).png`, etc.
+**Where are settings and history saved?**
+In an `.ini` file next to the program: `filename_character_renamer_z_windows.ini` on Windows, `filename_character_renamer_z_linux.ini` elsewhere.
 
 **Will it corrupt my files?**
-No. `os.rename()` only changes the filesystem entry. Contents are never touched.
+No. `os.rename()` only changes the filesystem entry.
 
 ---
 
@@ -121,23 +119,29 @@ No. `os.rename()` only changes the filesystem entry. Contents are never touched.
 
 ### O que faz
 
-Uma ferramenta GUI simples para limpar nomes de arquivos em massa — remove caracteres, corrige artefatos de cópia do Dolphin/KDE, ou adiciona extensões que faltam. Ela **apenas renomeia arquivos**, nunca toca no conteúdo deles.
+Uma ferramenta gráfica simples para limpar nomes de arquivos em massa: remove ou troca caracteres, corrige artefatos de cópia do Dolphin/KDE ou adiciona extensões que faltam. Ela **apenas renomeia arquivos**, nunca toca no conteúdo deles.
 
 ### Recursos
 
-- Remove qualquer substring dos nomes de arquivo (letras, números, símbolos, qualquer coisa)
-- Corrige artefatos duplicados do Dolphin/KDE — `foto (1).png (1)` → `foto (1).png`
-- Adiciona extensão a arquivos que não têm nenhuma (exemplo: adicionar `.png` a todos os arquivos sem extensão)
+- Remove qualquer texto dos nomes de arquivo (letras, números, símbolos, espaços)
+- Troca esse texto por outro (exemplo: `_` → espaço)
+- Corrige artefatos duplicados do Dolphin/KDE: `foto (1).png (1)` → `foto (1).png`
+- Adiciona extensão a arquivos que não têm nenhuma
 - Correspondência com ou sem diferenciação de maiúsculas
-- Avisa antes de qualquer operação que alteraria uma extensão de arquivo existente
-- Nunca sobrescreve — se o nome alvo já existe, incrementa automaticamente: `arquivo (2).png`, `arquivo (3).png`, etc.
-- Interface bilíngue — alterne entre Inglês e Português Brasileiro com um clique
-- Feito por Ium101
+- Menus de histórico (▼) nos campos de caracteres, texto de troca e extensão
+- Menu de pastas/arquivos recentes na barra de caminho
+- Funciona com uma pasta inteira ou um único arquivo, com pré-visualização
+- Avisa antes de qualquer operação que alteraria uma extensão existente
+- Nunca sobrescreve: se o nome já existe, numera, como `arquivo (2).png`
+- Temas claro e escuro
+- Interface em inglês e português brasileiro
+- Lembra suas configurações entre sessões
 
 ### Requisitos
 
 - Python 3.6+
-- tkinter (incluso com Python no Windows; no Linux: `sudo apt-get install python3-tk`)
+- tkinter (incluso no Python para Windows; no Linux: `sudo apt-get install python3-tk` ou `sudo pacman -S tk`)
+- Pillow (usado no ícone; os scripts de build tentam instalar)
 
 ### Executando pelo código-fonte
 
@@ -151,62 +155,53 @@ python filename-character-renamer-z.py
 python3 filename-character-renamer-z.py
 ```
 
-### Construindo um executável independente
+### Instalação / compilação
 
 **Windows:**
 ```bash
 build.bat
 ```
+Gera `Filename_Character_Renamer_Z.exe` na pasta do projeto e cria atalhos na Área de Trabalho e no Menu Iniciar.
 
-**Linux / macOS:**
+**Linux:**
 ```bash
 chmod +x build.sh
 ./build.sh
 ```
-
-Saída:
-- Windows → `dist\Filename Character Renamer Z.exe`
-- Linux → `dist/Filename Character Renamer Z`
-- macOS → `dist/Filename Character Renamer Z.app`
+Nenhum executável é gerado. O script instala o ícone e cria atalhos no menu e na Área de Trabalho que rodam o `.py` diretamente, então mantenha a pasta no lugar (ou rode o `build.sh` novamente depois de movê-la).
 
 ### Como usar
 
-Os três modos principais são mutuamente exclusivos — escolha um por vez:
+1. Escolha o que fazer:
+   - **Remover:** digite o texto em **Caractere(s) a remover/trocar**
+   - **Trocar:** marque também **Trocar ao invés de remover** e digite o substituto
+   - **Corrigir artefatos do Dolphin:** marque **Corrigir artefatos duplicados do Dolphin/KDE**
+   - **Adicionar extensão:** marque **Adicionar extensão a arquivos sem extensão** e digite-a
+2. Clique em **Selecionar Pasta** ou **Selecionar Arquivo**, ou digite um caminho e pressione Enter
+3. Revise a lista de pré-visualização
+4. Clique em **RENOMEAR ARQUIVOS** e confirme
 
-**Modo 1 — Remover substring**
-1. Deixe ambos os checkboxes do topo desmarcados
-2. Digite a substring a remover no campo de texto (exemplo: `[]`)
-3. Selecione uma pasta ou um único arquivo
-4. Revise a lista de pré-visualização e clique em **RENOMEAR ARQUIVOS**
+O texto é procurado como um bloco só: `[]` remove `[]` quando os dois caracteres estão juntos, não todo `[` e `]`.
 
-**Modo 2 — Corrigir artefatos do Dolphin**
-1. Marque **"Corrigir artefatos duplicados do Dolphin/KDE"**
-2. Selecione uma pasta — vai encontrar todos os arquivos com ` (N)` após a extensão
-3. Revise e renomeie
-
-**Modo 3 — Adicionar extensão a arquivos sem extensão**
-1. Marque **"Adicionar extensão a arquivos sem extensão"**
-2. Digite a extensão (exemplo: `.png`)
-3. Selecione uma pasta — apenas arquivos sem extensão serão listados
-4. Revise e renomeie
+> **Atenção:** com a opção do Dolphin ou de extensão marcada, o campo de caracteres fica cinza, mas o texto dele **continua sendo aplicado**. Esvazie o campo antes de marcar uma dessas opções se não quiser isso.
 
 ### Segurança
 
-- A ferramenta usa apenas `os.rename()` — o conteúdo dos arquivos nunca é lido ou modificado
-- Se uma renomeação resultaria em duplicata, adiciona `(2)`, `(3)`, etc. em vez de sobrescrever
-- Se remover uma substring alteraria uma extensão existente, você recebe um aviso antes de qualquer coisa acontecer
-- Sempre há um diálogo de confirmação final antes de qualquer renomeação ser executada
+- A ferramenta usa apenas `os.rename()`; o conteúdo dos arquivos nunca é lido ou modificado
+- Nomes duplicados recebem `(2)`, `(3)` etc. em vez de sobrescrever
+- Você recebe um aviso antes de uma extensão existente ser alterada
+- A pré-visualização é atualizada e há uma confirmação final antes de renomear
 
 ### Perguntas Frequentes
 
 **Posso desfazer?**
-Sem desfazer automático. Faça backup primeiro, ou mantenha cópias em algum lugar.
+Não há desfazer automático. Faça backup primeiro.
 
 **Varre subpastas?**
-Não, processa apenas arquivos diretamente dentro da pasta selecionada.
+Não, apenas os arquivos diretamente dentro da pasta selecionada.
 
-**E se dois arquivos tiverem o mesmo nome resultante?**
-Escolhe automaticamente o próximo nome disponível — `arquivo (2).png`, `arquivo (3).png`, etc.
+**Onde ficam as configurações e o histórico?**
+Em um arquivo `.ini` ao lado do programa: `filename_character_renamer_z_windows.ini` no Windows, `filename_character_renamer_z_linux.ini` nos demais.
 
 **Vai corromper meus arquivos?**
-Não. `os.rename()` apenas altera a entrada no sistema de arquivos. O conteúdo nunca é tocado.
+Não. `os.rename()` apenas altera a entrada no sistema de arquivos.

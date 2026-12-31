@@ -24,130 +24,137 @@ Linux / macOS:
 python3 filename-character-renamer-z.py
 ```
 
-**Pre-built executable:**
-- **Windows** — double-click `Filename Character Renamer Z.exe`
-- **Linux** — run `./Filename\ Character\ Renamer\ Z` in terminal, or double-click if your file manager supports it
-- **macOS** — double-click `Filename Character Renamer Z.app` in Finder
+**Windows executable and shortcuts:** run `build.bat`. It builds `Filename_Character_Renamer_Z.exe` in the project folder and creates Desktop and Start Menu shortcuts.
 
-**Build it yourself:**
-
-Windows:
-```bash
-build.bat
-```
-
-Linux / macOS:
+**Linux shortcuts:**
 ```bash
 chmod +x build.sh
 ./build.sh
 ```
+This creates menu and Desktop shortcuts that run the `.py` directly (no executable is built). If you move the folder, run it again.
 
 ---
 
-### The three modes
+### The options
 
-The top two checkboxes and the substring field are **mutually exclusive** — only one mode can be active at a time. Enabling a top checkbox automatically disables the substring field.
+| Option | What it does |
+|--------|--------------|
+| **Character(s) to remove/swap** | Removes this text from filenames |
+| **Swap instead of remove** | Replaces that text with what you type here |
+| **Fix Dolphin/KDE duplicate artefacts** | Removes the trailing ` (N)` after the extension |
+| **Add extension to files that have no extension** | Appends the extension you type |
+
+The Dolphin and extension options can't be checked at the same time. Either one greys out the characters box, swap option and case-sensitivity option.
+
+> **Note:** the greyed-out characters text **is still applied** (and so is the swap, if it was checked). To run only the Dolphin fix or only add an extension, empty the characters box first.
 
 ---
 
-#### Mode 1 — Remove a substring
+### Remove text
 
-Use this to strip a specific string from every filename in a folder.
-
-1. Make sure both top checkboxes are **unchecked**
-2. Type the substring to remove in the **"Substring to remove"** field (example: `[]`)
-3. Toggle **Case-sensitive matching** on or off depending on your needs
+1. Leave the Dolphin and extension checkboxes **unchecked**
+2. Type the text in **Character(s) to remove/swap**
+3. Set **Case-sensitive matching** as needed
 4. Click **Select Folder** or **Select File**
-5. The list updates immediately with a preview: `old name  ->  new name`
-6. Click **RENAME FILES**, confirm the dialog
+5. Check the preview: `old name  ->  new name`
+6. Click **RENAME FILES** and confirm
 
-**Examples:**
+The text is matched as one piece, in that exact order.
 
-| Substring | Before | After |
-|-----------|--------|-------|
-| `[]` | `photo[1].jpg` | `photo1.jpg` |
+| Text | Before | After |
+|------|--------|-------|
+| `[]` | `photo[].jpg` | `photo.jpg` |
 | `_draft` | `report_draft.pdf` | `report.pdf` |
 | `(copy)` | `file(copy).txt` | `file.txt` |
 
+`[]` does **not** change `photo[1].jpg`, because `[` and `]` are not together there.
+
 ---
 
-#### Mode 2 — Fix Dolphin/KDE duplicate artefacts
+### Swap text
 
-Dolphin (the KDE file manager) sometimes appends ` (1)` after the file extension when copying — so you end up with `photo (1).png (1)` instead of `photo (1).png`. Windows can't even display these as images. This mode fixes that.
+1. Type the text to find in **Character(s) to remove/swap**
+2. Check **Swap instead of remove**
+3. Type the replacement (spaces count). Left empty, the text is just removed
+4. Review the preview and rename
 
-1. Check **"Fix Dolphin/KDE duplicate artefacts"**
-2. Click **Select Folder**
-3. It will list all affected files with the corrected names
-4. Click **RENAME FILES**
+Example: swapping `_` for a space turns `my_summer_photo.jpg` into `my summer photo.jpg`.
 
-**What it fixes:**
+---
+
+### Fix Dolphin/KDE duplicate artefacts
+
+Dolphin sometimes adds ` (1)` after the extension when copying, which stops other programs from recognising the file type.
 
 | Before | After |
 |--------|-------|
 | `photo (1).png (1)` | `photo (1).png` |
 | `document (2).pdf (3)` | `document (2).pdf` |
-| `screenshot (1).jpeg (1)` | `screenshot (1).jpeg` |
-
-Files without this artefact are left alone.
 
 ---
 
-#### Mode 3 — Add extension to extensionless files
+### Add extension
 
-Useful when files are missing their extension entirely — for example, images downloaded without a `.jpg` or `.png`.
+1. Check **Add extension to files that have no extension**
+2. Type the extension (`.png` or `png`)
+3. Select a folder or file and rename
 
-1. Check **"Add extension to files that have no extension"**
-2. Type the extension in the field that appears (example: `.png` — the dot is optional, `png` works too)
-3. Click **Select Folder**
-4. Only files with no extension will be listed
-5. Click **RENAME FILES**
+Files that already have an extension don't get another one.
 
-Files that already have an extension are ignored by this mode.
+---
+
+### History dropdowns
+
+The characters, swap text and extension boxes each have a **▼** button (the Down arrow key also opens it).
+
+- Click a saved value to put it back in the box; the preview updates
+- A value is saved only after a successful rename that actually used it
+- Each list keeps the 15 most recent, newest first
+- Spaces are shown as `␣`
+- **Clear history** empties that list only
+- The button is greyed out when its box is
+
+---
+
+### Paths and recent items
+
+- Use **Select Folder** / **Select File**, or type or paste a path and press Enter
+- The **▼** next to the path lists the 15 most recent folders and files
+- **Rescan** refreshes the preview, for example after files change on disk
 
 ---
 
 ### Duplicate handling
 
-If a rename would produce a name that already exists on disk, the tool automatically picks the next free name instead of overwriting:
-
-- `photo.png` already exists → result becomes `photo (2).png`
-- `photo (2).png` also exists → result becomes `photo (3).png`
-- and so on
-
-You will never lose a file due to an accidental overwrite.
+If the new name already exists, the tool numbers it instead of overwriting: `photo (2).png`, then `photo (3).png`, and so on.
 
 ---
 
 ### Extension change warning
 
-If removing a substring would accidentally change or remove a file's existing extension (example: removing `.jp` from `photo.jpg` would produce `photo.g`), the tool shows a warning dialog listing all affected files before continuing. You can cancel at that point.
+If removing or swapping text would change an existing extension (example: removing `jp` from `photo.jpg` gives `photo.g`), a warning lists the affected files and you can cancel.
 
 ---
 
-### Language toggle
+### Theme, language and saved settings
 
-The small button in the top-right corner of the yellow banner switches the interface between **English** and **Brazilian Portuguese**. All labels, buttons, dialogs, and the credits line switch instantly.
+The two buttons in the top-right corner switch between light and dark themes and between English and Brazilian Portuguese. Your settings, typed values and history are saved in an `.ini` file next to the program.
 
 ---
 
 ### Troubleshooting
 
 **No files appear in the list**
-- Check that you typed the right substring
+- Check the text and the case-sensitivity option
 - Make sure you selected the right folder
-- If using Dolphin fix, the folder may have no artefacts — that's fine
 
 **"New filename would be empty"**
-- The substring you're removing makes up the entire filename (without extension)
-- Try a more specific substring
+- The text you're removing is the whole filename; use a more specific one
 
 **"Permission denied"**
-- Close any programs that have those files open
-- On Linux/macOS, check file permissions: `ls -la`
+- Close programs that have the files open
+- On Linux/macOS, check permissions with `ls -la`
 - On Windows, try running as administrator
-
-**The window won't resize**
-- That's intentional — the window size is fixed so it stays consistent
 
 ---
 
@@ -168,130 +175,137 @@ Linux / macOS:
 python3 filename-character-renamer-z.py
 ```
 
-**Executável pré-compilado:**
-- **Windows** — clique duas vezes em `Filename Character Renamer Z.exe`
-- **Linux** — execute `./Filename\ Character\ Renamer\ Z` no terminal, ou clique duas vezes se seu gerenciador de arquivos suportar
-- **macOS** — clique duas vezes em `Filename Character Renamer Z.app` no Finder
+**Executável e atalhos no Windows:** rode o `build.bat`. Ele gera `Filename_Character_Renamer_Z.exe` na pasta do projeto e cria atalhos na Área de Trabalho e no Menu Iniciar.
 
-**Compilar você mesmo:**
-
-Windows:
-```bash
-build.bat
-```
-
-Linux / macOS:
+**Atalhos no Linux:**
 ```bash
 chmod +x build.sh
 ./build.sh
 ```
+Cria atalhos no menu e na Área de Trabalho que rodam o `.py` diretamente (nenhum executável é gerado). Se mover a pasta, rode novamente.
 
 ---
 
-### Os três modos
+### As opções
 
-Os dois checkboxes do topo e o campo de substring são **mutuamente exclusivos** — apenas um modo pode estar ativo por vez. Ativar um checkbox do topo desativa automaticamente o campo de substring.
+| Opção | O que faz |
+|-------|-----------|
+| **Caractere(s) a remover/trocar** | Remove esse texto dos nomes |
+| **Trocar ao invés de remover** | Substitui o texto pelo que você digitar aqui |
+| **Corrigir artefatos duplicados do Dolphin/KDE** | Remove o ` (N)` que sobra depois da extensão |
+| **Adicionar extensão a arquivos sem extensão** | Acrescenta a extensão digitada |
+
+As opções do Dolphin e de extensão não podem ser marcadas juntas. Qualquer uma delas deixa cinza o campo de caracteres, a opção de troca e a de maiúsculas.
+
+> **Atenção:** o texto do campo de caracteres em cinza **continua sendo aplicado** (e a troca também, se estava marcada). Para rodar só a correção do Dolphin ou só adicionar extensão, esvazie o campo de caracteres antes.
 
 ---
 
-#### Modo 1 — Remover uma substring
+### Remover texto
 
-Use para remover uma string específica de todos os nomes de arquivo em uma pasta.
-
-1. Certifique-se de que ambos os checkboxes do topo estão **desmarcados**
-2. Digite a substring a remover no campo **"Substring a remover"** (exemplo: `[]`)
-3. Ative ou desative **Correspondência com diferenciação de maiúsculas** conforme necessário
+1. Deixe as opções do Dolphin e de extensão **desmarcadas**
+2. Digite o texto em **Caractere(s) a remover/trocar**
+3. Ajuste a **Correspondência com diferenciação de maiúsculas**
 4. Clique em **Selecionar Pasta** ou **Selecionar Arquivo**
-5. A lista atualiza imediatamente com uma pré-visualização: `nome antigo  ->  nome novo`
-6. Clique em **RENOMEAR ARQUIVOS** e confirme o diálogo
+5. Confira a pré-visualização: `nome antigo  ->  nome novo`
+6. Clique em **RENOMEAR ARQUIVOS** e confirme
 
-**Exemplos:**
+O texto é procurado como um bloco só, exatamente naquela ordem.
 
-| Substring | Antes | Depois |
-|-----------|-------|--------|
-| `[]` | `foto[1].jpg` | `foto1.jpg` |
+| Texto | Antes | Depois |
+|-------|-------|--------|
+| `[]` | `foto[].jpg` | `foto.jpg` |
 | `_rascunho` | `relatorio_rascunho.pdf` | `relatorio.pdf` |
 | `(copia)` | `arquivo(copia).txt` | `arquivo.txt` |
 
+`[]` **não** altera `foto[1].jpg`, porque `[` e `]` não estão juntos ali.
+
 ---
 
-#### Modo 2 — Corrigir artefatos duplicados do Dolphin/KDE
+### Trocar texto
 
-O Dolphin (gerenciador de arquivos do KDE) às vezes adiciona ` (1)` após a extensão do arquivo ao copiar — resultando em `foto (1).png (1)` em vez de `foto (1).png`. O Windows nem consegue exibir esses arquivos como imagens. Este modo corrige isso.
+1. Digite o texto a procurar em **Caractere(s) a remover/trocar**
+2. Marque **Trocar ao invés de remover**
+3. Digite o substituto (espaços contam). Se ficar vazio, o texto é apenas removido
+4. Revise a pré-visualização e renomeie
 
-1. Marque **"Corrigir artefatos duplicados do Dolphin/KDE"**
-2. Clique em **Selecionar Pasta**
-3. Listará todos os arquivos afetados com os nomes corrigidos
-4. Clique em **RENOMEAR ARQUIVOS**
+Exemplo: trocar `_` por um espaço transforma `minha_foto_de_verao.jpg` em `minha foto de verao.jpg`.
 
-**O que corrige:**
+---
+
+### Corrigir artefatos duplicados do Dolphin/KDE
+
+O Dolphin às vezes adiciona ` (1)` depois da extensão ao copiar, o que impede outros programas de reconhecer o tipo do arquivo.
 
 | Antes | Depois |
 |-------|--------|
 | `foto (1).png (1)` | `foto (1).png` |
 | `documento (2).pdf (3)` | `documento (2).pdf` |
-| `captura (1).jpeg (1)` | `captura (1).jpeg` |
-
-Arquivos sem esse artefato são ignorados.
 
 ---
 
-#### Modo 3 — Adicionar extensão a arquivos sem extensão
+### Adicionar extensão
 
-Útil quando arquivos estão sem extensão — por exemplo, imagens baixadas sem `.jpg` ou `.png`.
+1. Marque **Adicionar extensão a arquivos sem extensão**
+2. Digite a extensão (`.png` ou `png`)
+3. Selecione uma pasta ou arquivo e renomeie
 
-1. Marque **"Adicionar extensão a arquivos sem extensão"**
-2. Digite a extensão no campo que aparece (exemplo: `.png` — o ponto é opcional, `png` também funciona)
-3. Clique em **Selecionar Pasta**
-4. Apenas arquivos sem extensão serão listados
-5. Clique em **RENOMEAR ARQUIVOS**
+Arquivos que já têm extensão não recebem outra.
 
-Arquivos que já têm uma extensão são ignorados por este modo.
+---
+
+### Menus de histórico
+
+Os campos de caracteres, texto de troca e extensão têm um botão **▼** (a seta para baixo do teclado também abre).
+
+- Clique num valor salvo para colocá-lo no campo; a pré-visualização é atualizada
+- Um valor só é salvo depois de uma renomeação bem-sucedida que realmente o usou
+- Cada lista guarda os 15 mais recentes, do mais novo ao mais antigo
+- Espaços aparecem como `␣`
+- **Limpar histórico** esvazia só aquela lista
+- O botão fica cinza quando o campo dele está cinza
+
+---
+
+### Caminhos e itens recentes
+
+- Use **Selecionar Pasta** / **Selecionar Arquivo**, ou digite ou cole um caminho e pressione Enter
+- O **▼** ao lado do caminho lista as 15 pastas e arquivos mais recentes
+- **Reescanear** atualiza a pré-visualização, por exemplo quando os arquivos mudam no disco
 
 ---
 
 ### Tratamento de duplicatas
 
-Se uma renomeação produziria um nome que já existe no disco, a ferramenta escolhe automaticamente o próximo nome disponível em vez de sobrescrever:
-
-- `foto.png` já existe → resultado vira `foto (2).png`
-- `foto (2).png` também existe → resultado vira `foto (3).png`
-- e assim por diante
-
-Você nunca perderá um arquivo por sobrescrita acidental.
+Se o nome novo já existe, a ferramenta numera em vez de sobrescrever: `foto (2).png`, depois `foto (3).png`, e assim por diante.
 
 ---
 
 ### Aviso de alteração de extensão
 
-Se remover uma substring alteraria ou removeria acidentalmente a extensão existente de um arquivo (exemplo: remover `.jp` de `foto.jpg` produziria `foto.g`), a ferramenta mostra um diálogo de aviso listando todos os arquivos afetados antes de continuar. Você pode cancelar nesse ponto.
+Se remover ou trocar um texto for alterar uma extensão existente (exemplo: remover `jp` de `foto.jpg` gera `foto.g`), um aviso lista os arquivos afetados e você pode cancelar.
 
 ---
 
-### Alternância de idioma
+### Tema, idioma e configurações salvas
 
-O pequeno botão no canto superior direito do banner amarelo alterna a interface entre **Inglês** e **Português Brasileiro**. Todos os rótulos, botões, diálogos e o texto de créditos mudam instantaneamente.
+Os dois botões no canto superior direito alternam entre os temas claro e escuro e entre inglês e português brasileiro. Suas configurações, valores digitados e histórico são salvos em um arquivo `.ini` ao lado do programa.
 
 ---
 
 ### Solução de Problemas
 
 **Nenhum arquivo aparece na lista**
-- Verifique se digitou a substring correta
-- Certifique-se de ter selecionado a pasta correta
-- Se usar a correção do Dolphin, a pasta pode não ter artefatos — tudo certo
+- Confira o texto e a opção de maiúsculas
+- Veja se selecionou a pasta certa
 
 **"Novo nome ficaria vazio"**
-- A substring que está removendo compõe o nome completo do arquivo (sem extensão)
-- Tente uma substring mais específica
+- O texto removido é o nome inteiro do arquivo; use um mais específico
 
 **"Permissão negada"**
-- Feche programas que tenham esses arquivos abertos
-- No Linux/macOS, verifique as permissões: `ls -la`
+- Feche programas que estejam com os arquivos abertos
+- No Linux/macOS, verifique as permissões com `ls -la`
 - No Windows, tente executar como administrador
-
-**A janela não redimensiona**
-- Isso é intencional — o tamanho da janela é fixo para manter consistência
 
 ---
 

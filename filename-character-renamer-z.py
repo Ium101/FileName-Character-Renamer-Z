@@ -352,6 +352,8 @@ STRINGS = {
         "warn_bad_path_msg":   "That path doesn't exist. Please check it and try again.",
         "recent_empty":        "(no recent folders / files yet)",
         "recent_clear":        "Clear recent list",
+        "history_empty":       "(nothing used yet)",
+        "history_clear":       "Clear history",
         # case row
         "case_cb":             "Case-sensitive matching",
         # buttons
@@ -438,6 +440,8 @@ STRINGS = {
         "warn_bad_path_msg":   "Esse caminho nao existe. Verifique e tente novamente.",
         "recent_empty":        "(nenhuma pasta / arquivo recente ainda)",
         "recent_clear":        "Limpar lista de recentes",
+        "history_empty":       "(nada usado ainda)",
+        "history_clear":       "Limpar historico",
         # case row
         "case_cb":             "Correspondencia com diferenciacao de maiusculas",
         # buttons
@@ -550,6 +554,8 @@ def normalise_extension(raw):
 # ---------------------------------------------------------------------------
 
 MAX_RECENT_PATHS = 15   # how many recent folders/files the dropdown remembers
+MAX_HISTORY      = 15   # how many used values each text box dropdown remembers
+HISTORY_KEYS     = ("char", "swap", "ext")
 
 
 class CustomCharacterRemover:
@@ -564,6 +570,8 @@ class CustomCharacterRemover:
         self.recent_paths = []   # list of (kind, path); kind is "d" (folder) or "f" (file)
         self._recent_menu = None # currently posted dropdown menu, if any
         self._recent_closed_at = 0.0  # time.monotonic() of the last popup close
+        self._menu_anchor = None      # widget the last popup was opened from
+        self.history = {k: [] for k in HISTORY_KEYS}  # previously used values
         self._save_after_id = None    # pending debounced INI save (after() id)
         self._refresh_after_id = None # pending debounced corner-button repaint
 
@@ -635,6 +643,17 @@ class CustomCharacterRemover:
         self._cfg_char_value      = cfg.get       (s, "char_value",       fallback="[]")
         self._cfg_swap_mode       = cfg.getboolean(s, "swap_mode",        fallback=False)
         self._cfg_swap_value      = cfg.get       (s, "swap_value",       fallback="")
+        for attr, key in (("_cfg_char_value", "char_value_json"),
+                          ("_cfg_swap_value", "swap_value_json")):
+            try:
+                value = json.loads(cfg.get(s, key, fallback=""))
+                if isinstance(value, str):
+                    setattr(self, attr, value)
+            except ValueError:
+                pass
+        for key in HISTORY_KEYS:
+            self.history[key] = self._parse_history(
+                cfg.get(s, key + "_history", fallback="[]"))
         self.recent_paths         = self._parse_recent(
             cfg.get(s, "recent_paths", fallback="[]"))
 
@@ -653,7 +672,12 @@ class CustomCharacterRemover:
             "char_value":      self.char_entry.get(),
             "swap_mode":       str(self.swap_mode.get()),
             "swap_value":      self.swap_entry.get(),
+            "char_value_json": json.dumps(self.char_entry.get(), ensure_ascii=False),
+            "swap_value_json": json.dumps(self.swap_entry.get(), ensure_ascii=False),
         }
+        for key in HISTORY_KEYS:
+            cfg["settings"][key + "_history"] = json.dumps(
+                self.history[key], ensure_ascii=False)
         try:
             with open(path, "w", encoding="utf-8") as f:
                 cfg.write(f)
@@ -866,7 +890,8 @@ class CustomCharacterRemover:
         self.add_ext_entry = tk.Entry(self.addext_frame, font=("Arial", 11),
                                       width=10, state=tk.DISABLED,
                                       disabledbackground="#D8D8D8")
-        self.add_ext_entry.pack(side=tk.LEFT, padx=(6, 2))
+        self.add_ext_entry.pack(side=tk.LEFT, padx=(6, 0))
+        self.ext_hist_btn = self._make_history_button(self.addext_frame, "ext")
         self._set_entry_text(self.add_ext_entry, ".png")
         self.add_ext_entry.bind("<FocusOut>", lambda e: (self._rescan(), self._save_config()))
         self.add_ext_entry.bind("<Return>",   lambda e: (self._rescan(), self._save_config()))
@@ -883,7 +908,8 @@ class CustomCharacterRemover:
                  font=("Arial", 11, "bold"))
         self.lbl_substr.pack(side=tk.LEFT, padx=5)
         self.char_entry = tk.Entry(self.input_frame, font=("Arial", 12), width=30)
-        self.char_entry.pack(side=tk.LEFT, padx=5)
+        self.char_entry.pack(side=tk.LEFT, padx=(5, 0))
+        self.char_hist_btn = self._make_history_button(self.input_frame, "char")
         self.char_entry.insert(0, "[]")
         self.char_entry.bind("<FocusOut>", lambda e: (self._rescan(), self._save_config()))
         self.char_entry.bind("<Return>",   lambda e: (self._rescan(), self._save_config()))
@@ -908,7 +934,8 @@ class CustomCharacterRemover:
         self.swap_entry = tk.Entry(self.swap_frame, font=("Arial", 11),
                                    width=15, state=tk.DISABLED,
                                    disabledbackground="#D8D8D8")
-        self.swap_entry.pack(side=tk.LEFT, padx=(6, 2))
+        self.swap_entry.pack(side=tk.LEFT, padx=(6, 0))
+        self.swap_hist_btn = self._make_history_button(self.swap_frame, "swap")
         self.swap_entry.bind("<FocusOut>", lambda e: (self._rescan(), self._save_config()))
         self.swap_entry.bind("<Return>",   lambda e: (self._rescan(), self._save_config()))
         self._bind_autosave(self.swap_entry)
@@ -1144,6 +1171,13 @@ class CustomCharacterRemover:
             bg=p["entry_bg"], fg=p["entry_fg"],
             activebackground=p["list_sel_bg"], activeforeground=p["list_sel_fg"],
         )
+        for btn in (self.char_hist_btn, self.swap_hist_btn, self.ext_hist_btn):
+            btn.config(
+                bg=p["entry_bg"], fg=p["entry_fg"],
+                activebackground=p["list_sel_bg"],
+                activeforeground=p["list_sel_fg"],
+                disabledforeground=p["entry_dis_fg"],
+            )
         self.case_cb.config(
             bg=p["root_bg"], fg=p["case_fg"],
             activebackground=p["root_bg"], activeforeground=p["case_fg"],
@@ -1238,6 +1272,10 @@ class CustomCharacterRemover:
             self.add_ext_entry.config(state=tk.DISABLED,
                                       disabledbackground=p["entry_dis_bg"],
                                       disabledforeground=p["entry_dis_fg"])
+        for entry, btn in ((self.char_entry, self.char_hist_btn),
+                           (self.swap_entry, self.swap_hist_btn),
+                           (self.add_ext_entry, self.ext_hist_btn)):
+            btn.config(state=str(entry.cget("state")))
         self._rescan()
 
     def _rescan(self):
@@ -1581,34 +1619,11 @@ class CustomCharacterRemover:
             self._close_recent_menu()
 
     def _show_recent_menu(self, event=None):
-        """Pop up the recent folders/files list right under the path bar.
-        If it is already open, close it instead (toggle)."""
-        last_closed = self._recent_closed_at
-        menu = self._recent_menu
-        if menu is not None:
-            try:
-                is_open = bool(menu.winfo_ismapped())
-            except Exception:
-                is_open = False
-            self._close_recent_menu()
-            if is_open:
-                return "break"
-        # The popup was dismissed a moment ago by the very click that
-        # triggered this call (clicking the arrow while the list is open:
-        # Tk/the window manager closes the popup on press, then the button's
-        # command fires on release). Treat that click as "close", not as
-        # "open again".
-        if event is None and time.monotonic() - last_closed < 0.4:
-            return "break"
-        pal  = self._palette()
-        menu = self._recent_menu = tk.Menu(self.root, tearoff=0, font=("Arial", 11),
-                       bg=pal["entry_bg"], fg=pal["entry_fg"],
-                       activebackground=pal["list_sel_bg"],
-                       activeforeground=pal["list_sel_fg"],
-                       disabledforeground=pal["entry_dis_fg"])
-        if not self.recent_paths:
-            menu.add_command(label=self._t("recent_empty"), state=tk.DISABLED)
-        else:
+        """Recent folders/files list, right under the path bar."""
+        def fill(menu):
+            if not self.recent_paths:
+                menu.add_command(label=self._t("recent_empty"), state=tk.DISABLED)
+                return
             for kind, path in self.recent_paths:
                 shown = path if len(path) <= 90 else "\u2026" + path[-89:]
                 icon  = "\U0001F4C1" if kind == "d" else "\U0001F4C4"
@@ -1617,10 +1632,41 @@ class CustomCharacterRemover:
             menu.add_separator()
             menu.add_command(label=self._t("recent_clear"),
                              command=self._clear_recent)
+        return self._toggle_popup(self.path_entry, fill, event)
+
+    def _toggle_popup(self, anchor, fill, event=None):
+        """Pop up a menu under `anchor`, filled by fill(menu).
+        If that same menu is already open, close it instead (toggle)."""
+        same = anchor is self._menu_anchor
+        last_closed = self._recent_closed_at
+        menu = self._recent_menu
+        if menu is not None:
+            try:
+                is_open = bool(menu.winfo_ismapped())
+            except Exception:
+                is_open = False
+            self._close_recent_menu()
+            if is_open and same:
+                return "break"
+        # The popup was dismissed a moment ago by the very click that
+        # triggered this call (clicking the arrow while the list is open:
+        # Tk/the window manager closes the popup on press, then the button's
+        # command fires on release). Treat that click as "close", not as
+        # "open again".
+        if same and event is None and time.monotonic() - last_closed < 0.4:
+            return "break"
+        self._menu_anchor = anchor
+        pal  = self._palette()
+        menu = self._recent_menu = tk.Menu(self.root, tearoff=0, font=("Arial", 11),
+                       bg=pal["entry_bg"], fg=pal["entry_fg"],
+                       activebackground=pal["list_sel_bg"],
+                       activeforeground=pal["list_sel_fg"],
+                       disabledforeground=pal["entry_dis_fg"])
+        fill(menu)
         menu.bind("<Unmap>", lambda e: setattr(
             self, "_recent_closed_at", time.monotonic()))
-        x = self.path_entry.winfo_rootx()
-        y = self.path_entry.winfo_rooty() + self.path_entry.winfo_height()
+        x = anchor.winfo_rootx()
+        y = anchor.winfo_rooty() + anchor.winfo_height()
         try:
             menu.tk_popup(x, y)
         finally:
@@ -1630,6 +1676,83 @@ class CustomCharacterRemover:
         if sys.platform.startswith("win"):
             self._recent_closed_at = time.monotonic()
         return "break"
+
+    # -----------------------------------------------------------------------
+    # Text box history dropdowns (characters / swap text / extension)
+    # -----------------------------------------------------------------------
+
+    def _history_entry(self, key):
+        return getattr(self, {"char": "char_entry",
+                              "swap": "swap_entry",
+                              "ext":  "add_ext_entry"}[key])
+
+    def _make_history_button(self, parent, key):
+        btn = tk.Button(parent, text="\u25BC", font=("Arial", 8), width=2,
+                        command=lambda: self._show_history_menu(key))
+        btn.pack(side=tk.LEFT, padx=(1, 4))
+        self._history_entry(key).bind(
+            "<Down>", lambda e: self._show_history_menu(key, e))
+        return btn
+
+    def _show_history_menu(self, key, event=None):
+        entry = self._history_entry(key)
+        if str(entry.cget("state")) != "normal":
+            return "break"
+
+        def fill(menu):
+            if not self.history[key]:
+                menu.add_command(label=self._t("history_empty"), state=tk.DISABLED)
+                return
+            for value in self.history[key]:
+                # Show spaces as a visible symbol; the stored value is unchanged
+                menu.add_command(
+                    label=value.replace(" ", "\u2423"),
+                    command=lambda v=value: self._on_history_selected(key, v))
+            menu.add_separator()
+            menu.add_command(label=self._t("history_clear"),
+                             command=lambda: self._clear_history(key))
+        return self._toggle_popup(entry, fill, event)
+
+    def _on_history_selected(self, key, value):
+        self._close_recent_menu()
+        self._set_entry_text(self._history_entry(key), value)
+        self._rescan()
+        self._save_config()
+
+    def _clear_history(self, key):
+        self._close_recent_menu()
+        self.history[key] = []
+        self._save_config()
+
+    @staticmethod
+    def _parse_history(raw):
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            return []
+        if not isinstance(data, list):
+            return []
+        return [v for v in data if isinstance(v, str) and v][:MAX_HISTORY]
+
+    def _add_history(self, key, value):
+        """Put value at the top of its list (de-duplicated, capped)."""
+        if not value:
+            return
+        items = [v for v in self.history[key] if v != value]
+        self.history[key] = [value] + items[:MAX_HISTORY - 1]
+
+    def _remember_used(self, renamed, substring, replacement, add_ext):
+        """Store only the values that actually changed a renamed file."""
+        if substring:
+            flags = 0 if self.case_sensitive.get() else re.IGNORECASE
+            if any(re.search(re.escape(substring), old, flags)
+                   for old, _ in renamed):
+                self._add_history("char", substring)
+                self._add_history("swap", replacement)
+        if add_ext and any(new.endswith(add_ext) and not old.lower().endswith(add_ext)
+                           for old, new in renamed):
+            self._add_history("ext", add_ext)
+        self._save_config()
 
     def _on_recent_selected(self, path):
         """Load a path picked from the dropdown. Entries that no longer
@@ -1702,6 +1825,9 @@ class CustomCharacterRemover:
     def rename_files(self):
         self._save_config()
         self._close_recent_menu()
+        # Buttons don't take focus, so text typed without pressing Enter has
+        # not reached the preview yet: refresh it before renaming.
+        self._rescan()
         if not self.files:
             messagebox.showwarning(self._t("warn_no_files"),
                                    self._t("warn_no_files_msg"))
@@ -1757,6 +1883,8 @@ class CustomCharacterRemover:
         success = 0
         failed  = 0
         errors  = []
+        renamed = []
+        replacement = self.swap_entry.get() if self.swap_mode.get() else ""
 
         for full_path, old_name, new_name in self.files:
             try:
@@ -1768,9 +1896,12 @@ class CustomCharacterRemover:
                 final_path, _ = safe_target_path(directory, new_name)
                 os.rename(full_path, final_path)
                 success += 1
+                renamed.append((old_name, new_name))
             except Exception as e:
                 errors.append(f"{old_name}: {str(e)}")
                 failed += 1
+
+        self._remember_used(renamed, substring, replacement, add_ext)
 
         result = self._t("result_ok").format(n=success)
         if failed > 0:
